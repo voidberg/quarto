@@ -27,7 +27,7 @@ await writeFile("seneca.kepub.epub", toKepub(epub));
 
 ## Why another EPUB library?
 
-Quarto came out of specific needs in my own projects (like [instakobo](https://github.com/voidberg/instakobo)):
+Quarto came out of specific needs in my own projects (like [instakobo](https://github.com/voidberg/instakobo) and `reSafari`):
 
 - Skip the table of contents, which for articles and newsletters is just noise
 - Generate kepubs without relying on kepubify
