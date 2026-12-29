@@ -1,6 +1,45 @@
+/**
+ * Strip characters that are illegal in XML 1.0 (Section 2.2 `Char` production):
+ * keeps `#x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]`,
+ * and drops C0 control chars (`U+0000–U+0008`, `U+000B`, `U+000C`, `U+000E–U+001F`),
+ * `U+FFFE`, `U+FFFF`, and lone UTF-16 surrogates.
+ */
+export function stripInvalidXmlChars(value: string): string {
+  let out = "";
+  let lastValid = 0;
+
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    // Fast path: common valid BMP chars.
+    if (
+      (code >= 0x20 && code <= 0xd7ff) ||
+      code === 0x09 ||
+      code === 0x0a ||
+      code === 0x0d ||
+      (code >= 0xe000 && code <= 0xfffd)
+    ) {
+      continue;
+    }
+
+    // Preserve valid UTF-16 surrogate pairs (U+10000–U+10FFFF).
+    if (code >= 0xd800 && code <= 0xdbff && i + 1 < value.length) {
+      const next = value.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i++;
+        continue;
+      }
+    }
+
+    out += value.slice(lastValid, i);
+    lastValid = i + 1;
+  }
+
+  return lastValid === 0 ? value : out + value.slice(lastValid);
+}
+
 /** Escape a string for use in XML text / attribute content. */
 export function escapeXml(value: string): string {
-  return value
+  return stripInvalidXmlChars(value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
