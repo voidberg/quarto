@@ -132,4 +132,16 @@ describe("HtmlFragment.parse sanitization", () => {
       "<p>a</p><p>join</p><p>b</p>",
     );
   });
+
+  it("strips invalid XML 1.0 characters from text, attributes, and comments", () => {
+    const dirty =
+      '<p data-k="a\x08b\ufffe">form\x0cfeed\t\n\u{1f600}\x00</p><!-- bad\x0bcomment\uffff -->';
+    expect(clean(dirty)).toBe('<p data-k="ab">formfeed\t\n\u{1f600}</p><!-- badcomment -->');
+  });
+
+  it("strips lone UTF-16 surrogates from text and attributes", () => {
+    expect(clean('<p title="x\ud800y">a\udc00b\u{1f600}</p>')).toBe(
+      '<p title="xy">ab\u{1f600}</p>',
+    );
+  });
 });

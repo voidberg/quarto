@@ -42,6 +42,54 @@ describe("generateEpub", () => {
     expect(opf).toContain("Tom &amp; Jerry &lt;fun&gt;");
   });
 
+  it("strips invalid XML 1.0 control characters from metadata and chapter HTML", async () => {
+    const epub = await generateEpub({
+      title: "Smart\u000bquote",
+      author: "Jane\x00Doe",
+      description: "Desc\x0cwith\ufffectrl\uffffand\ud800surrogate",
+      chapters: [
+        {
+          title: "I\x07",
+          html: '<p data-k="a\x08b">form\x0cfeed \u{1f600}</p><!-- \x0b -->',
+        },
+      ],
+    });
+    const files = unzipToText(epub);
+    const hasInvalidXmlChar = (text: string) => {
+      for (let i = 0; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        if ((c < 0x20 && c !== 0x09 && c !== 0x0a && c !== 0x0d) || c === 0xfffe || c === 0xffff) {
+          return true;
+        }
+        if (c >= 0xd800 && c <= 0xdbff) {
+          const next = text.charCodeAt(i + 1);
+          if (!(next >= 0xdc00 && next <= 0xdfff)) return true;
+          i++;
+        } else if (c >= 0xdc00 && c <= 0xdfff) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    expect(files["EPUB/content.opf"]).toContain("<dc:title>Smartquote</dc:title>");
+    expect(files["EPUB/content.opf"]).toContain("<dc:creator>JaneDoe</dc:creator>");
+    expect(files["EPUB/content.opf"]).toContain(
+      "<dc:description>Descwithctrlandsurrogate</dc:description>",
+    );
+    expect(files["EPUB/toc.ncx"]).toContain("<text>I</text>");
+    expect(files["EPUB/text/chapter-1.xhtml"]).toContain('<p data-k="ab">formfeed \u{1f600}</p>');
+    expect(files["EPUB/text/chapter-1.xhtml"]).toContain("<!--  -->");
+
+    for (const [path, content] of Object.entries(files)) {
+      if (/\.(opf|ncx|xhtml|xml)$/i.test(path)) {
+        expect(hasInvalidXmlChar(content), `${path} contained an invalid XML 1.0 character`).toBe(
+          false,
+        );
+      }
+    }
+  });
+
   it("normalizes dcterms:modified to second precision (EPUB3 requires no milliseconds)", async () => {
     const epub = await generateEpub({
       title: "D",

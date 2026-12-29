@@ -1,4 +1,5 @@
 import { parse, parseFragment } from "parse5";
+import { stripInvalidXmlChars } from "./util.js";
 
 /**
  * Minimal structural view of parse5's default tree nodes. parse5 returns
@@ -158,13 +159,19 @@ function isElement(node: Node): node is ElementNode {
 }
 
 function escapeText(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return stripInvalidXmlChars(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 function escapeAttr(value: string): string {
   // Only &, < and " need escaping in a double-quoted XML attribute value;
   // regular spaces are valid and must be preserved (so e.g. multi-token class
   // names and alt/title text survive intact).
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  return stripInvalidXmlChars(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/"/g, "&quot;");
 }
 
 /** Serialize a parse5 node list as well-formed XHTML. */
@@ -174,7 +181,7 @@ function serializeNodes(nodes: Node[]): string {
     if (isText(node)) {
       out += escapeText(node.value);
     } else if (isComment(node)) {
-      out += `<!--${node.data}-->`;
+      out += `<!--${stripInvalidXmlChars(node.data)}-->`;
     } else if (isElement(node)) {
       const tag = node.tagName;
       const attrs = node.attrs
